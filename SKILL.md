@@ -1,6 +1,6 @@
 ---
 name: wechat-data-export
-description: Read, search, summarize, export, and transcribe a user's own local WeChat 4.x history on macOS or Windows. Use for WeChat messages, chats, contacts, cached Moments (朋友圈), local archives and access diagnostics. Do not use for remote accounts or devices the user is not authorized to access.
+description: Read, search, summarize, export, and transcribe a user's own local WeChat 4.x history on macOS or Windows. Use for WeChat messages, chats, contacts, cached Moments (朋友圈), favorites (收藏), message context, incremental sync, OCR, local semantic search, archives and access diagnostics. Do not use for remote accounts or devices the user is not authorized to access.
 ---
 
 # WeChat Data Export
@@ -37,6 +37,18 @@ On Windows, use the equivalent venv Python path. Interpret `fail` as blocking an
 - For an unavailable MCP installation, use the CLI if authorized. Respect any explicit restriction on data access.
 - `voice-backend` warning: ordinary export works; install the optional platform voice stack only for transcription.
 - `voice-model` warning: ordinary export still works. Do not download the model without user approval.
+
+## 历史检索与增量同步
+
+用 `wechat_history` 处理指定日期的搜索、群成员筛选、附件版本、引用追溯和增量更新。先核对请求的账号、时间与会话。日期按本机日历含首尾，省略 end 表示截至当前。新工具未载入时可用本项目 Python 向 `scripts/common/history.py` 的标准输入传相同的 JSON。详见[参数和数据保留](docs/history.md)。
+
+- `search` 传 start、conversations、sender、kind、keyword，重名时换成 ID。沿用原条件将 next_cursor 传为 cursor。查上下文时改为 `context`，只保留日期、单个会话和返回的 message_id（消息的 id），默认前后各 20 条。没有可靠引用 ID 时不要猜原消息。
+- `coverage` 显示本地范围和记录数。`files` 按 extension 查文件消息，检查 cache、同名数量和已知版本。缺缓存、重名或声明摘要都不能证明原件已到。
+- `sync` 仅在请求增量同步时使用。首次给固定 start，保存输出成功后再记 checkpoint。has_more 为真时用新 checkpoint 继续。默认回看 48 小时，超出窗口的迟到记录可能遗漏。按消息 id 合并，不据此推断删除。
+- 只有请求处理媒体时才用 `media`，指定 conversations、kind 和 limit（最多 20），用 ids 选消息。失败项检查 retry_ids，条件改变后 retry=true。检索本地转写和图片识别文字时传 cached=true。
+- 普通查询优先 search。用户需要持久化索引或本地语义检索时才用 `index` 或 `semantic`。索引保存所选范围的明文，媒体缓存保存识别文字，均在用户本地私有目录。`project` 的状态是供核对的线索，须回看原文。
+
+按月、作者或主题词复盘朋友圈用 `wechat_moments_review`，缺月不当成零。查收藏用 `wechat_favorites`，按更新时间和类型读取本地元数据，不跟随链接。缓存不全时说明缺口。
 
 ## Route the request
 

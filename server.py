@@ -134,6 +134,44 @@ def wechat_read_received_file(name: str, limit: int = 8000, file_id: str = "", e
     return json.dumps(result, ensure_ascii=False)
 
 
+@_expose
+def wechat_history(start: str, end: str = "", conversations: list[str] | None = None, action: str = "search",
+                   keyword: str = "", sender: str = "", kind: str = "", limit: int = 50, cursor: str = "",
+                   message_id: str = "", radius: int = 20, extension: str = "", checkpoint: str = "",
+                   overlap_hours: int = 48, ids: list[str] | None = None, extra: list[dict] | None = None,
+                   retry: bool = False, cached: bool = False) -> str:
+    """按本地日期 YYYY-MM-DD（含首尾，end 默认现在）和会话 ID 列表查询。无会话限制时跨会话。
+    action=search 精确子串，sender 为发送人 ID 或名称，kind 为 text/image/voice/file、类型名或编号。
+    limit 1..200，用 next_cursor 续页。context 限单会话，传 message_id 和前后 radius 条。
+    files 可按 extension 筛选，coverage 查覆盖。sync 用上次 checkpoint 续取，默认回看 48 小时。
+    仅按要求使用 media（指定会话且 limit<=20，ids 可选，retry 重试失败项）在本地缓存语音转写和 OCR，
+    cached=true 检索缓存。index/semantic 在本地保存全文/向量索引。project 汇总进度线索，
+    extra 可传已授权的资料数组，每项含 source、id、timestamp 秒、content，结论需核对原文。
+    """
+    options = locals().copy()
+    import history
+    try:
+        return json.dumps(history.run(**options), ensure_ascii=False)
+    except ValueError as exc:
+        return json.dumps({"error": str(exc)}, ensure_ascii=False)
+    except (SystemExit, OSError, RuntimeError, sqlite3.Error, OverflowError):
+        return '{"error":"local_history_unavailable_or_access_denied"}'
+
+
+@_expose
+def wechat_moments_review(start: str, end: str, topics: list[str] | None = None, author: str = "", mine: bool = False) -> str:
+    """按月份、人物和主题词统计本机朋友圈，比较有记录月份。日期 YYYY-MM-DD，含首尾。"""
+    import history
+    return json.dumps(_media_call(history.review, start, end, topics, author, mine), ensure_ascii=False)
+
+
+@_expose
+def wechat_favorites(start: str, end: str = "", keyword: str = "", kind: str = "", cursor: str = "", limit: int = 30) -> str:
+    """按更新日期读取本地收藏元数据。kind 可用 article/note/image/file/text 或编号。不会打开链接或下载。"""
+    import favorites
+    return json.dumps(_media_call(favorites.read, start, end, keyword, kind, cursor, limit), ensure_ascii=False)
+
+
 if __name__ == "__main__":
     if sys.platform == "win32" and _MCP_MODE == "full":
         # Loading NumPy's native extension from openpyxl after the Windows

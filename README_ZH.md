@@ -78,12 +78,15 @@ Agent 调用建议使用 `--json`；人工调试可省略。
 
 类型 49 分享卡片会在读取、搜索、摘要、统计和导出中统一解析。JSON 输出额外包含 `app` 字段，提供稳定类型、标题、描述、来源、URL 及音乐/视频号/小程序等专属元数据；未知子类型保留通用卡片字段，原始本地载荷仍可搜索。
 
-搜索会分批解码全部压缩正文及类型 49 候选，不再受“最近若干条卡片”的固定窗口限制，也不会建立持久化明文搜索索引。
+搜索会分批解码全部压缩正文及类型 49 候选，不再受“最近若干条卡片”的固定窗口限制，普通搜索不保存明文索引。明确使用索引和媒体处理功能会在本地保留数据，见[历史检索](docs/history.md)。
 
-可选的 MCP 服务提供 10 个工具。
+可选的 MCP 服务提供 13 个工具。
 
 | 工具 | 用途 |
 |---|---|
+| `wechat_history` | [组合检索、分页、增量同步、原文追溯、附件版本、语音与图片文字、语义检索](docs/history.md) |
+| `wechat_favorites` | 按更新时间、类型和关键词查询本地收藏元数据 |
+| `wechat_moments_review` | 对比朋友圈各月可见记录、作者和主题词 |
 | `wechat_list_chats` | 默认每页 100 个会话，通过 `offset` 继续读取 |
 | `wechat_read_chat` | 读取联系人或群聊 |
 | `wechat_read_moments` | 按作者、日期、类型、关键词、评论和互动人筛选朋友圈。默认最近 7 天的 20 条，每页最多 100 条 |
@@ -161,7 +164,7 @@ TXT 显示相对路径，`.md` 和 `.html` 可预览支持的本地图片。安�
 python3 -m pytest -q
 python3 -m compileall -q appmsg.py config.py contacts.py crypto.py db.py message.py server.py scripts/common scripts/windows
 bash -n setup.sh scripts/macos/extract_key.sh
-.venv/bin/python -c "import asyncio, server; assert len(asyncio.run(server.mcp.list_tools())) == 10"
+.venv/bin/python -c "import asyncio, server; assert len(asyncio.run(server.mcp.list_tools())) == 13"
 ```
 
 真实数据检查见 [e2e/README.md](e2e/README.md)。Skill 入口是 [SKILL.md](SKILL.md)；平台和导出细节放在 `references/`，减少 Agent 默认上下文。

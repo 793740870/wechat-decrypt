@@ -78,12 +78,15 @@ Stable event filters are `pat`, `recall`, `group_join`, `group_remove`, `group_l
 
 Type-49 share cards use the same parser in reads, searches, summaries, statistics, and exports. JSON output adds an `app` object with a stable kind, title, description, source, URL, and music/Channels/mini-program metadata. Unknown subtypes preserve common card fields and remain searchable through their local payload.
 
-Search decodes every compressed-text and type-49 candidate in bounded pages, so results are not limited to a fixed recent-card window. It does not create a persistent plaintext search index.
+Search decodes every compressed-text and type-49 candidate in bounded pages, so results are not limited to a fixed recent-card window. Ordinary search does not persist a plaintext index. Explicit indexing and media actions retain local data as described in [history](docs/history.md).
 
-The optional MCP server provides ten tools.
+The optional MCP server provides thirteen tools.
 
 | Tool | Purpose |
 |---|---|
+| `wechat_history` | [Filter, page, sync, trace quotes, compare attachments and search local OCR, transcripts or embeddings](docs/history.md) |
+| `wechat_favorites` | Read cached favorite metadata by date, type and keyword |
+| `wechat_moments_review` | Compare observed months, topics and authors in the local timeline |
 | `wechat_list_chats` | List conversations, 100 per page by default; continue with `offset` |
 | `wechat_read_chat` | Read one contact or group |
 | `wechat_read_moments` | Search cached Moments by author, date, type, keyword, comment or participant. Defaults to 20 posts in seven days, up to 100 per page |
@@ -165,7 +168,7 @@ Unit tests use synthetic databases and require no personal WeChat data. The Wind
 python3 -m pytest -q
 python3 -m compileall -q appmsg.py config.py contacts.py crypto.py db.py message.py server.py scripts/common scripts/windows
 bash -n setup.sh scripts/macos/extract_key.sh
-.venv/bin/python -c "import asyncio, server; assert len(asyncio.run(server.mcp.list_tools())) == 10"
+.venv/bin/python -c "import asyncio, server; assert len(asyncio.run(server.mcp.list_tools())) == 13"
 ```
 
 Real-data checks are documented in [e2e/README.md](e2e/README.md). The Skill entrypoint is [SKILL.md](SKILL.md); platform and export details live under `references/` to keep agent context small.

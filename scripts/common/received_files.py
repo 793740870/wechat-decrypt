@@ -53,23 +53,18 @@ def _allowed_directory(path):
         return False
 
 
-def _find_received_file(name, file_id):
-    if not isinstance(name, str) or not name.strip() or name.strip() in ('.', '..'):
-        return None, {'error': 'file_name_required'}
-    if any(c in name for c in '/\\:\x00*?'):
-        return None, {'error': 'file_name_only'}
+def iter_received_files(wanted):
+    """Walk the selected account once, stat only requested names."""
     account = Path(db.get_account_files_dir())
     root = account / 'msg' / 'file'
     _check_path(account, root)
     if not root.is_dir():
-        return None, {'error': 'received_file_directory_missing'}
-    needle = name.strip().casefold()
-    matches = []
+        raise FileNotFoundError
     for directory, directories, filenames in os.walk(root, followlinks=False):
         folder = Path(directory)
         directories[:] = [d for d in directories if _allowed_directory(folder / d)]
         for filename in filenames:
-            if needle not in filename.casefold():
+            if not wanted(filename.casefold()):
                 continue
             source = folder / filename
             try:
@@ -81,19 +76,28 @@ def _find_received_file(name, file_id):
                 continue
             signature = _signature(info)
             identity = hashlib.sha256(os.fsencode(source) + repr(signature).encode()).hexdigest()[:24]
-            if file_id and file_id != identity:
-                continue
             metadata = {'file_id': identity, 'name': filename, 'bytes': info.st_size,
                         'folder': folder.relative_to(root).as_posix()}
-            matches.append((source, signature, metadata))
-    exact = [entry for entry in matches if entry[0].name.casefold() == needle]
+            yield account, source, signature, metadata
+
+
+def _find_received_file(name, file_id):
+    if not isinstance(name, str) or not name.strip() or name.strip() in ('.', '..'):
+        return None, {'error': 'file_name_required'}
+    if any(c in name for c in '/\\:\x00*?'):
+        return None, {'error': 'file_name_only'}
+    needle = name.strip().casefold()
+    matches = [entry for entry in
+               iter_received_files(lambda filename: needle in filename)
+               if not file_id or entry[3]["file_id"] == file_id]
+    exact = [entry for entry in matches if entry[1].name.casefold() == needle]
     matches = sorted(exact or matches)
     if not matches:
         return None, {'error': 'received_file_not_found'}
     if len(matches) > 1:
         return None, {'error': 'file_ambiguous', 'message': '有多个文件匹配，请选择后用 file_id 重试。',
-                      'count': len(matches), 'candidates': [m[2] for m in matches[:20]]}
-    return (account, *matches[0]), None
+                      'count': len(matches), 'candidates': [m[3] for m in matches[:20]]}
+    return matches[0], None
 
 
 def _extract(source, data, limit, export):

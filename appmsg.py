@@ -413,6 +413,9 @@ def parse_app_message(content: str | bytes | None, raw_type=0) -> dict:
 
     elif kind == "quote":
         refer = payload.nested_node("refermsg")
+        original = _direct_text(refer, "svrid")
+        if re.fullmatch(r"-?[1-9][0-9]{0,19}", original):
+            result["quoted_server_id"] = original
         result["quoted_sender"] = _direct_text(refer, "displayname") or _direct_text(refer, "chatusr", "fromusr")
         result["quoted_type"] = _integer(_direct_text(refer, "type"))
         quoted = _direct_node(refer, "content")

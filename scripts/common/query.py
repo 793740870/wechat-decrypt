@@ -158,7 +158,8 @@ def search(keyword: str, days: int = 30, limit: int = 50) -> dict:
         seen.add(identity)
         table = row.get("source_table", "")
         formatted = _fmt_msg(row)
-        formatted["contact"] = contacts.resolve_contact_name(name2id.get(table, table))
+        formatted["wxid"] = name2id.get(table, table)
+        formatted["contact"] = contacts.resolve_contact_name(formatted["wxid"])
         hits.append(formatted)
         return True
 
@@ -242,7 +243,7 @@ def recent(days: int = 3, limit: int = 100) -> dict:
         conv["count"] = len(conv["messages"])
         convs.append(conv)
     convs.sort(key=lambda c: c["messages"][0]["_ts"], reverse=True)
-    return {"days": days, "total": len(messages), "conversations": convs}
+    return {"days": days, "total": len(messages), "limit_reached": len(messages) == limit, "conversations": convs}
 
 
 def summary(days: int = 3) -> dict:
@@ -442,6 +443,20 @@ def _searchable_text(row: dict) -> str:
 
 
 def _fmt_msg(row: dict) -> dict:
+    item = _format_body(row)
+    sender = row.get("sender_wxid")
+    if sender and not item["is_system"]:
+        item["sender_id"] = sender
+    return item
+
+
+def _speaker(item, wxid):
+    if wxid.endswith(("@chatroom", "@openim")) and item.get("sender_id") and item["direction"] == "[对方]":
+        return "[" + contacts.resolve_nickname(item["sender_id"]) + "]"
+    return item["direction"]
+
+
+def _format_body(row: dict) -> dict:
     ts = row.get("create_time", "0")
     try:
         ts_int = int(ts or "0")
@@ -525,20 +540,21 @@ def _human(cmd: str, r) -> str:
         for chat in r["chats"]:
             out.append(f"\n=== 与 {chat['display']} 的对话 ===")
             for m in chat["messages"]:
-                out.append(f"  [{m['time']}] {m['direction']} " + (m["content"] if m["is_text"] else f"[{m['type']}]"))
+                out.append(f"  [{m['time']}] {_speaker(m, chat.get('wxid',''))} " + (m["content"] if m["is_text"] else f"[{m['type']}]"))
         return "\n".join(out) or "未找到消息"
     if cmd == "search":
         out = [f"搜索 '{r['keyword']}' 找到 {r['count']} 条:\n"]
         for m in r["messages"]:
-            out.append(f"  [{m['time']}] {m.get('contact','')} {m['direction']}: " + (m["content"] if m["is_text"] else f"[{m['type']}]"))
+            out.append(f"  [{m['time']}] {m.get('contact','')} {_speaker(m, m.get('wxid',''))}: " + (m["content"] if m["is_text"] else f"[{m['type']}]"))
         return "\n".join(out)
     if cmd == "recent":
-        out = [f"最近 {r['days']} 天共 {r['total']} 条,涉及 {len(r['conversations'])} 个对话:\n"]
+        out = [f"最近 {r['days']} 天本次返回 {r['total']} 条,涉及 {len(r['conversations'])} 个对话:\n"]
+        if r.get("limit_reached"):
+            out.append("已达到条数上限，可能还有更早消息。用 history 分页。")
         for c in r["conversations"]:
             out.append(f"\n--- {c['display']} ({c['count']} 条) ---")
-            for m in c["messages"][:20]:
-                if m["is_text"] or m["type"] in ("图片", "语音", "视频", "链接"):
-                    out.append(f"  [{m['time']}] {m['direction']} " + (m["content"] if m["is_text"] else f"[{m['type']}]"))
+            for m in c["messages"]:
+                out.append(f"  [{m['time']}] {_speaker(m, c.get('wxid',''))} " + (m["content"] if m["is_text"] else f"[{m['type']}]"))
         return "\n".join(out)
     if cmd == "summary":
         out = [f"=== 微信聊天摘要(最近 {r['days']} 天)===", f"今天 {r['today']}",
@@ -546,7 +562,7 @@ def _human(cmd: str, r) -> str:
         for c in r["conversations"]:
             out.append(f"\n--- {c['display']} ---")
             for m in c["messages"]:
-                out.append(f"  [{m['time']}] {m['direction']} {m['content']}")
+                out.append(f"  [{m['time']}] {_speaker(m, c.get('wxid',''))} {m['content']}")
         return "\n".join(out)
     if cmd == "events":
         label = f"，筛选 {r['filter']}" if r["filter"] else ""
